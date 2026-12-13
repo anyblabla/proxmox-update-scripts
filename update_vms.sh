@@ -14,6 +14,7 @@ GOTIFY_TOKEN="VOTRE_TOKEN_GOTIFY"
 LOGFILE="/var/log/update_vms_cron.log"
 EXCLUDED_VMS="" # IDs de VMs à exclure (séparés par des espaces)
 TARGET_VMID="$1" # Optionnel : ./update_vms.sh <VMID> pour tester sur une seule VM (cron = sans argument = toutes les VMs)
+NODE_NAME=$(hostname)
 SUCCESS_COUNT=0
 FAILURE_COUNT=0
 UPDATED_VMS_COUNT=0 # Compteur de VMs qui ont réellement eu des MAJ
@@ -30,10 +31,15 @@ send_gotify_notification() {
     local title="$1"
     local message="$2"
     local priority="$3"
-    curl -k -s -X POST "$GOTIFY_URL/message?token=$GOTIFY_TOKEN" \
+    if curl -k -s --fail --retry 6 --retry-delay 10 --retry-all-errors \
+        -X POST "$GOTIFY_URL/message?token=$GOTIFY_TOKEN" \
         -F "title=$title" \
         -F "message=$message" \
-        -F "priority=$priority" > /dev/null 2>&1
+        -F "priority=$priority" > /dev/null 2>&1; then
+        echo "Notification Gotify envoyée avec succès (priorité $priority)."
+    else
+        echo "[ERREUR] Échec de l'envoi de la notification Gotify après plusieurs tentatives."
+    fi
 }
 
 echo "=================================================="
@@ -204,25 +210,24 @@ echo "=================================================="
 TOTAL_VMS_PROCESSED=$((SUCCESS_COUNT + FAILURE_COUNT))
 
 if [ $FAILURE_COUNT -gt 0 ]; then
-    TITLE="❌ VMs Update ÉCHEC(s) sur $HOSTNAME"
+    TITLE="❌ VMs Update ÉCHEC(s) sur $NODE_NAME"
     MESSAGE="$FAILURE_COUNT VMs sur $TOTAL_VMS_PROCESSED ont rencontré une ERREUR. $SUCCESS_COUNT VMs mises à jour. Redémarrées : $REBOOT_LIST"
     PRIORITY=8
 elif [ -n "$REBOOT_LIST" ]; then
-    TITLE="⚠️ VMs Update Succès & Redémarrage(s)"
+    TITLE="⚠️ VMs Update Succès & Redémarrage(s) sur $NODE_NAME"
     MESSAGE="$UPDATED_VMS_COUNT VMs mises à jour. Redémarrage effectué sur : $REBOOT_LIST"
     PRIORITY=6
 elif [ $UPDATED_VMS_COUNT -gt 0 ]; then
-    TITLE="✅ VMs Update SUCCÈS sur $HOSTNAME"
+    TITLE="✅ VMs Update SUCCÈS sur $NODE_NAME"
     MESSAGE="$UPDATED_VMS_COUNT VMs mises à jour. Aucune VM n'a nécessité de redémarrage."
     PRIORITY=4
 else
-    TITLE="✅ VMs Update — RAS sur $HOSTNAME"
+    TITLE="✅ VMs Update — RAS sur $NODE_NAME"
     MESSAGE="Script exécuté avec succès. Aucune mise à jour nécessaire, aucune erreur."
     PRIORITY=2
 fi
 
 send_gotify_notification "$TITLE" "$MESSAGE" $PRIORITY
-echo "Notification Gotify envoyée (priorité $PRIORITY)."
 
 exec 1>&- 2>&-
 exit 0

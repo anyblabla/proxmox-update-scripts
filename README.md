@@ -32,8 +32,9 @@ https://blablalinux.be/mes-services-publics/
   * LXC : redémarrage direct via `pct reboot`.
 * **Mode ciblé** permettant de mettre à jour une seule VM ou un seul conteneur en indiquant son ID.
 * **Exclusion de machines** grâce à une liste d'IDs configurables.
-* **Notifications Gotify** (activables/désactivables) avec un récapitulatif de l'opération :
+* **Notifications Gotify** (activables/désactivables) avec réessai automatique et récapitulatif complet :
 
+  * identification du nœud Proxmox concerné dans le titre ;
   * statut global (y compris quand aucune mise à jour n'était nécessaire) ;
   * nombre de machines mises à jour ;
   * redémarrages effectués ;
@@ -181,8 +182,11 @@ sudo crontab -e
 
 Lorsque Gotify est activé (`ENABLE_GOTIFY=true`) et configuré, les scripts envoient un rapport à la fin de l'opération — y compris lorsqu'aucune mise à jour n'était nécessaire (rapport "RAS"), afin de confirmer que l'exécution automatisée a bien eu lieu.
 
+Si l'instance Gotify ou son reverse proxy est temporairement indisponible (par exemple lors d'un redémarrage de conteneur en cours de maintenance), `curl` effectue automatiquement jusqu'à **6 tentatives espacées de 10 secondes** avant de signaler une erreur dans les journaux.
+
 Le rapport permet notamment de connaître :
 
+* le nom du nœud Proxmox exécutant le script (`hostname`) ;
 * le résultat global de l'exécution ;
 * le nombre de VMs ou LXC traités ;
 * les systèmes ayant nécessité un redémarrage ;

@@ -2,7 +2,7 @@
 #
 # SCRIPT : update_lxcs.sh
 # OBJECTIF : Mettre à jour tous les conteneurs LXC Debian/Ubuntu en cours d'exécution
-#
+# AUTEUR : Amaury aka BlablaLinux
 # ==============================================================================
 
 # --- PARAMÈTRES DE GOTIFY ---
@@ -14,6 +14,7 @@ GOTIFY_TOKEN="VOTRE_TOKEN_GOTIFY"
 LOGFILE="/var/log/update_lxcs_cron.log"
 EXCLUDED_CTIDS="" # CTIDs à exclure (séparés par des espaces)
 TARGET_CTID="$1" # Optionnel : ./update_lxcs.sh <CTID> pour tester sur un seul LXC (cron = sans argument = tous les LXCs)
+NODE_NAME=$(hostname)
 SUCCESS_COUNT=0
 FAILURE_COUNT=0
 UPDATED_CT_COUNT=0 # Nouveau compteur pour les CT qui ont réellement eu des MAJ
@@ -29,10 +30,15 @@ send_gotify_notification() {
     local title="$1"
     local message="$2"
     local priority="$3"
-    curl -k -s -X POST "$GOTIFY_URL/message?token=$GOTIFY_TOKEN" \
+    if curl -k -s --fail --retry 6 --retry-delay 10 --retry-all-errors \
+        -X POST "$GOTIFY_URL/message?token=$GOTIFY_TOKEN" \
         -F "title=$title" \
         -F "message=$message" \
-        -F "priority=$priority" > /dev/null 2>&1
+        -F "priority=$priority" > /dev/null 2>&1; then
+        echo "Notification Gotify envoyée avec succès (priorité $priority)."
+    else
+        echo "[ERREUR] Échec de l'envoi de la notification Gotify après plusieurs tentatives."
+    fi
 }
 
 echo "=================================================="
@@ -144,25 +150,24 @@ echo "=================================================="
 TOTAL_CT_PROCESSED=$((SUCCESS_COUNT + FAILURE_COUNT))
 
 if [ $FAILURE_COUNT -gt 0 ]; then
-    TITLE="❌ LXC Update ÉCHEC(s) sur $HOSTNAME"
+    TITLE="❌ LXC Update ÉCHEC(s) sur $NODE_NAME"
     MESSAGE="$FAILURE_COUNT LXC ont rencontré une ERREUR. $SUCCESS_COUNT LXC mis à jour. Redémarrés : $REBOOT_LIST"
     PRIORITY=8
 elif [ -n "$REBOOT_LIST" ]; then
-    TITLE="⚠️ LXC Update Succès & Redémarrage(s)"
+    TITLE="⚠️ LXC Update Succès & Redémarrage(s) sur $NODE_NAME"
     MESSAGE="$UPDATED_CT_COUNT LXC mis à jour. Redémarrage effectué sur : $REBOOT_LIST"
     PRIORITY=6
 elif [ $UPDATED_CT_COUNT -gt 0 ]; then
-    TITLE="✅ LXC Update SUCCÈS sur $HOSTNAME"
+    TITLE="✅ LXC Update SUCCÈS sur $NODE_NAME"
     MESSAGE="$UPDATED_CT_COUNT LXC mis à jour. Aucun LXC n'a nécessité de redémarrage."
     PRIORITY=4
 else
-    TITLE="✅ LXC Update — RAS sur $HOSTNAME"
+    TITLE="✅ LXC Update — RAS sur $NODE_NAME"
     MESSAGE="Script exécuté avec succès. Aucune mise à jour nécessaire, aucune erreur."
     PRIORITY=2
 fi
 
 send_gotify_notification "$TITLE" "$MESSAGE" $PRIORITY
-echo "Notification Gotify envoyée (priorité $PRIORITY)."
 
 exec 1>&- 2>&-
 exit 0
