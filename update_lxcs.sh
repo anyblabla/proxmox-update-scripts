@@ -22,7 +22,7 @@ REBOOT_LIST=""
 
 exec 1>>$LOGFILE 2>&1
 
-# --- FONCTION DE NOTIFICATION GOTIFY (MÉTHODE FORM-DATA) ---
+# --- FONCTION DE NOTIFICATION GOTIFY (MÉTHODE FORM-DATA AVEC RÉESSAI) ---
 send_gotify_notification() {
     if [ "$ENABLE_GOTIFY" != "true" ]; then
         return 0
@@ -54,7 +54,7 @@ UPDATE_COMMAND_DRY_RUN="export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 && 
                         (apt-get update -y --allow-releaseinfo-change 2>/dev/null && apt-get full-upgrade -s --assume-no 2>/dev/null) | grep -E '^(Inst|Upgr|Remv)' | wc -l"
 
 # Commande réelle de mise à jour (Correction du statut de sortie)
-UPDATE_COMMAND_REAL="export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 && \
+UPDATE_COMMAND_REAL="export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a LC_ALL=C.UTF-8 && \
                      apt-get update -y --allow-releaseinfo-change && \
                      apt-get full-upgrade -y && \
                      apt-get autoremove -y && \
@@ -125,7 +125,7 @@ do
             if [ -z "$REBOOT_LIST" ]; then
                 REBOOT_LIST="$CTID"
             else
-                REBOOT_LIST="$REBOOT_LIST, $CTID"
+                REBOOT_LIST="$REBOOT_LIST,$CTID"
             fi
 
             # 4. Redémarrage direct (pct reboot)

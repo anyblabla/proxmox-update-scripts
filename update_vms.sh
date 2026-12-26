@@ -23,7 +23,7 @@ REBOOT_LIST=""
 # Redirection vers le log
 exec 1>>$LOGFILE 2>&1
 
-# --- FONCTION DE NOTIFICATION GOTIFY (MÉTHODE FORM-DATA) ---
+# --- FONCTION DE NOTIFICATION GOTIFY (MÉTHODE FORM-DATA AVEC RÉESSAI) ---
 send_gotify_notification() {
     if [ "$ENABLE_GOTIFY" != "true" ]; then
         return 0
@@ -53,7 +53,7 @@ UPDATE_COMMAND_DRY_RUN="export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 && 
                         echo \"VAL:\$UPDATES\""
 
 # Correction du statut de sortie pour l'Apt (évite le piège du || true de snap)
-UPDATE_COMMAND_REAL="export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 && \
+UPDATE_COMMAND_REAL="export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a LC_ALL=C.UTF-8 && \
                      dpkg --configure -a && \
                      apt-get update -y --allow-releaseinfo-change && \
                      apt-get full-upgrade -y -o Dpkg::Options::=\"--force-confdef\" -o Dpkg::Options::=\"--force-confold\" && \
@@ -176,7 +176,7 @@ do
             if [ -z "$REBOOT_LIST" ]; then
                 REBOOT_LIST="$VMID"
             else
-                REBOOT_LIST="$REBOOT_LIST, $VMID"
+                REBOOT_LIST="$REBOOT_LIST,$VMID"
             fi
 
             # 4. Redémarrage sécurisé
